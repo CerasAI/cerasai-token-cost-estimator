@@ -1,0 +1,25 @@
+{
+  "name": "cerasai-token-cost-estimator",
+  "version": "1.0.0",
+  "description": "Nanodollar-accurate token cost estimator and prompt-cache savings calculator for the CerasAI Inference API.",
+  "type": "module",
+  "main": "src/estimator.mjs",
+  "bin": {
+    "cerasai-cost": "bin/cerasai-cost.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/estimator.test.mjs",
+    "estimate": "node bin/cerasai-cost.mjs"
+  },
+  "keywords": [
+    "cerasai",
+    "llm-pricing",
+    "token-cost",
+    "prompt-caching",
+    "cli"
+  ],
+  "license": "MIT"
+}
