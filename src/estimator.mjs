@@ -2,6 +2,7 @@ export const NANODOLLARS_PER_USD = 1_000_000_000n;
 export const DEFAULT_MODELS_URL = "https://api.cerasai.cloud/v1/models";
 
 // Published rates synced with GET https://api.cerasai.cloud/v1/models
+// CERASAI_DEFAULT_PRICING_START
 export const DEFAULT_PRICING = Object.freeze({
   "zai-org/GLM-5.3-Flash": {
     input_per_1m_usd: 0.15,
@@ -19,19 +20,19 @@ export const DEFAULT_PRICING = Object.freeze({
     output_per_1m_usd: 4.4,
   },
   "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
-    input_per_1m_usd: 0.36,
-    cached_input_per_1m_usd: 0.0072,
-    output_per_1m_usd: 1.44,
+    input_per_1m_usd: 0.33,
+    cached_input_per_1m_usd: 0.0066,
+    output_per_1m_usd: 1.32,
   },
   "zai-org/GLM-5.3-Fast": {
-    input_per_1m_usd: 1.68,
-    cached_input_per_1m_usd: 0.312,
-    output_per_1m_usd: 5.28,
+    input_per_1m_usd: 1.54,
+    cached_input_per_1m_usd: 0.286,
+    output_per_1m_usd: 4.84,
   },
   "zai-org/GLM-5.3-Flash-Fast": {
-    input_per_1m_usd: 0.18,
-    cached_input_per_1m_usd: 0.036,
-    output_per_1m_usd: 0.6,
+    input_per_1m_usd: 0.165,
+    cached_input_per_1m_usd: 0.033,
+    output_per_1m_usd: 0.55,
   },
   "moonshotai/Kimi-K3.1-Pro": {
     input_per_1m_usd: 6,
@@ -39,19 +40,33 @@ export const DEFAULT_PRICING = Object.freeze({
     output_per_1m_usd: 30,
   },
 });
+// CERASAI_DEFAULT_PRICING_END
 
-function usdPer1MToNanosPerToken(usdPer1M) {
+function usdPer1MToNanosPer1M(usdPer1M) {
   if (typeof usdPer1M !== "number" || !Number.isFinite(usdPer1M) || usdPer1M < 0) {
     throw new RangeError("Rate per 1M tokens must be a finite non-negative number.");
   }
-  // 1 USD / 1,000,000 tokens = 1,000 nanodollars / token
-  return BigInt(Math.round(usdPer1M * 1000));
+  // 1 USD = 1,000,000,000 nanodollars
+  return BigInt(Math.round(usdPer1M * 1_000_000_000));
+}
+
+function tokensCostNanos(tokens, usdPer1M) {
+  const nanosPer1M = usdPer1MToNanosPer1M(usdPer1M);
+  return (BigInt(tokens) * nanosPer1M + 500_000n) / 1_000_000n;
 }
 
 function assertNonNegativeInt(name, value) {
   if (!Number.isInteger(value) || value < 0) {
     throw new RangeError(`${name} must be a non-negative integer.`);
   }
+}
+
+function parseFiniteRate(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : null;
 }
 
 export async function fetchLivePricing({ url = DEFAULT_MODELS_URL, fetchImpl = globalThis.fetch } = {}) {
@@ -63,10 +78,14 @@ export async function fetchLivePricing({ url = DEFAULT_MODELS_URL, fetchImpl = g
   const table = {};
   for (const model of json?.data || []) {
     if (model?.id && model?.pricing) {
+      const input = parseFiniteRate(model.pricing.input_per_1m_usd);
+      const output = parseFiniteRate(model.pricing.output_per_1m_usd);
+      if (input === null || output === null) continue;
+      const cached = parseFiniteRate(model.pricing.cached_input_per_1m_usd);
       table[model.id] = {
-        input_per_1m_usd: Number(model.pricing.input_per_1m_usd),
-        cached_input_per_1m_usd: Number(model.pricing.cached_input_per_1m_usd),
-        output_per_1m_usd: Number(model.pricing.output_per_1m_usd),
+        input_per_1m_usd: input,
+        cached_input_per_1m_usd: cached ?? input,
+        output_per_1m_usd: output,
       };
     }
   }
@@ -91,12 +110,12 @@ export function estimateRequestCost({
   const effectiveCached = Math.min(promptTokens, cachedTokens);
   const uncachedInput = promptTokens - effectiveCached;
 
-  const inputNanos = BigInt(uncachedInput) * usdPer1MToNanosPerToken(rates.input_per_1m_usd);
-  const cachedNanos = BigInt(effectiveCached) * usdPer1MToNanosPerToken(rates.cached_input_per_1m_usd);
-  const outputNanos = BigInt(completionTokens) * usdPer1MToNanosPerToken(rates.output_per_1m_usd);
+  const inputNanos = tokensCostNanos(uncachedInput, rates.input_per_1m_usd);
+  const cachedNanos = tokensCostNanos(effectiveCached, rates.cached_input_per_1m_usd);
+  const outputNanos = tokensCostNanos(completionTokens, rates.output_per_1m_usd);
   const totalNanos = inputNanos + cachedNanos + outputNanos;
 
-  const uncachedBaselineInputNanos = BigInt(promptTokens) * usdPer1MToNanosPerToken(rates.input_per_1m_usd);
+  const uncachedBaselineInputNanos = tokensCostNanos(promptTokens, rates.input_per_1m_usd);
   const cacheSavingsNanos = uncachedBaselineInputNanos - (inputNanos + cachedNanos);
 
   return {

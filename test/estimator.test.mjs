@@ -13,10 +13,21 @@ import {
   projectMonthlySpend,
 } from "../src/estimator.mjs";
 
-test("all 7 active CerasAI models are present in DEFAULT_PRICING", () => {
-  assert.equal(Object.keys(DEFAULT_PRICING).length, 7);
+test("active CerasAI models are present in DEFAULT_PRICING without retired models", () => {
+  assert.ok(Object.keys(DEFAULT_PRICING).length >= 7);
   assert.equal(Object.hasOwn(DEFAULT_PRICING, "Qwen/Qwen3.8-27B"), false);
   assert.equal(Object.hasOwn(DEFAULT_PRICING, "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"), false);
+  for (const id of [
+    "zai-org/GLM-5.3-Flash",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "zai-org/GLM-5.3",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+    "zai-org/GLM-5.3-Fast",
+    "zai-org/GLM-5.3-Flash-Fast",
+    "moonshotai/Kimi-K3.1-Pro",
+  ]) {
+    assert.equal(Object.hasOwn(DEFAULT_PRICING, id), true, `missing ${id}`);
+  }
   for (const [id, rates] of Object.entries(DEFAULT_PRICING)) {
     assert.ok(rates.input_per_1m_usd > 0, id);
     assert.ok(rates.cached_input_per_1m_usd > 0, id);
@@ -42,6 +53,25 @@ test("exact nanodollar calculation with prompt caching on DeepSeek-V4.1-Flash-10
   assert.equal(est.nanodollars.output, 2_400_000n);
   assert.equal(est.nanodollars.total, 8_880_000n);
   assert.equal(est.nanodollars.cacheSavings, 23_520_000n);
+});
+
+test("sub-nanodollar per-token rates ($0.0066/1M) calculate exact nanodollars without rounding drift", () => {
+  const est = estimateRequestCost({
+    model: "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+    promptTokens: 1_000_000,
+    cachedTokens: 1_000_000,
+    completionTokens: 0,
+    pricingTable: {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+        input_per_1m_usd: 0.33,
+        cached_input_per_1m_usd: 0.0066,
+        output_per_1m_usd: 1.32,
+      },
+    },
+  });
+  assert.equal(est.nanodollars.cachedInput, 6_600_000n);
+  assert.equal(est.nanodollars.total, 6_600_000n);
+  assert.equal(est.usd.total, 0.0066);
 });
 
 test("boundary values: zero tokens and cachedTokens > promptTokens clamping", () => {
@@ -86,7 +116,7 @@ test("rejects negative tokens and unknown model IDs", () => {
   );
 });
 
-test("fetchLivePricing parses GET /v1/models payload", async () => {
+test("fetchLivePricing parses GET /v1/models payload and falls back safely on null cached rate", async () => {
   const server = http.createServer((_req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
@@ -96,6 +126,10 @@ test("fetchLivePricing parses GET /v1/models payload", async () => {
           id: "moonshotai/Kimi-K3.1-Pro",
           pricing: { input_per_1m_usd: 6, cached_input_per_1m_usd: 0.3, output_per_1m_usd: 30 },
         },
+        {
+          id: "example/No-Cache-Model",
+          pricing: { input_per_1m_usd: 1.5, cached_input_per_1m_usd: null, output_per_1m_usd: 4.5 },
+        },
       ],
     }));
   });
@@ -104,6 +138,7 @@ test("fetchLivePricing parses GET /v1/models payload", async () => {
   try {
     const live = await fetchLivePricing({ url: `http://127.0.0.1:${port}/v1/models` });
     assert.equal(live["moonshotai/Kimi-K3.1-Pro"].output_per_1m_usd, 30);
+    assert.equal(live["example/No-Cache-Model"].cached_input_per_1m_usd, 1.5);
   } finally {
     server.close();
   }

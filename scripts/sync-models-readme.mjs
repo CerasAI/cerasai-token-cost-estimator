@@ -5,10 +5,20 @@ import { fileURLToPath } from "node:url";
 const MODELS_URL = process.env.CERASAI_MODELS_URL || "https://api.cerasai.cloud/v1/models";
 const START_MARKER = "<!-- CERASAI_MODELS_START -->";
 const END_MARKER = "<!-- CERASAI_MODELS_END -->";
+const PRICING_START_MARKER = "// CERASAI_DEFAULT_PRICING_START";
+const PRICING_END_MARKER = "// CERASAI_DEFAULT_PRICING_END";
+
+function parseFiniteRate(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : null;
+}
 
 function formatUsd(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return "—";
+  const num = parseFiniteRate(value);
+  if (num === null) return "—";
   return `$${num.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
@@ -41,6 +51,26 @@ function renderModelsTable(models) {
   return lines.join("\n");
 }
 
+function renderDefaultPricingBlock(models) {
+  const entries = [];
+  for (const model of models) {
+    const pricing = model.pricing || {};
+    const input = parseFiniteRate(pricing.input_per_1m_usd);
+    const output = parseFiniteRate(pricing.output_per_1m_usd);
+    if (input === null || output === null) continue;
+    const cached = parseFiniteRate(pricing.cached_input_per_1m_usd) ?? input;
+    entries.push(
+      `  ${JSON.stringify(model.id)}: {\n` +
+      `    input_per_1m_usd: ${input},\n` +
+      `    cached_input_per_1m_usd: ${cached},\n` +
+      `    output_per_1m_usd: ${output},\n` +
+      `  },`
+    );
+  }
+  if (entries.length === 0) return null;
+  return `export const DEFAULT_PRICING = Object.freeze({\n${entries.join("\n")}\n});`;
+}
+
 const response = await fetch(MODELS_URL, { headers: { Accept: "application/json" } });
 if (!response.ok) {
   throw new Error(`Failed to fetch ${MODELS_URL}: HTTP ${response.status}`);
@@ -51,7 +81,8 @@ if (models.length === 0) {
   throw new Error(`No active models returned by ${MODELS_URL}`);
 }
 
-const readmePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "README.md");
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const readmePath = path.join(rootDir, "README.md");
 const current = fs.readFileSync(readmePath, "utf8");
 const startIdx = current.indexOf(START_MARKER);
 const endIdx = current.indexOf(END_MARKER);
@@ -73,4 +104,27 @@ if (updated !== current) {
   console.log(`Updated README.md with ${models.length} active models from ${MODELS_URL}.`);
 } else {
   console.log(`README.md is already up to date (${models.length} active models).`);
+}
+
+const estimatorPath = path.join(rootDir, "src", "estimator.mjs");
+const estimatorSrc = fs.readFileSync(estimatorPath, "utf8");
+const pStart = estimatorSrc.indexOf(PRICING_START_MARKER);
+const pEnd = estimatorSrc.indexOf(PRICING_END_MARKER);
+if (pStart !== -1 && pEnd !== -1 && pEnd > pStart) {
+  const pricingBlock = renderDefaultPricingBlock(models);
+  if (pricingBlock) {
+    const estEol = estimatorSrc.includes("\r\n") ? "\r\n" : "\n";
+    const nextEstimator =
+      estimatorSrc.slice(0, pStart + PRICING_START_MARKER.length) +
+      estEol +
+      pricingBlock.replaceAll("\n", estEol) +
+      estEol +
+      estimatorSrc.slice(pEnd);
+    if (nextEstimator !== estimatorSrc) {
+      fs.writeFileSync(estimatorPath, nextEstimator, "utf8");
+      console.log(`Updated src/estimator.mjs DEFAULT_PRICING with ${models.length} active models.`);
+    } else {
+      console.log("src/estimator.mjs DEFAULT_PRICING is already up to date.");
+    }
+  }
 }
