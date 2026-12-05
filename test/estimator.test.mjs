@@ -13,8 +13,10 @@ import {
   projectMonthlySpend,
 } from "../src/estimator.mjs";
 
-test("all 6 active CerasAI models are present in DEFAULT_PRICING", () => {
-  assert.equal(Object.keys(DEFAULT_PRICING).length, 6);
+test("all 7 active CerasAI models are present in DEFAULT_PRICING", () => {
+  assert.equal(Object.keys(DEFAULT_PRICING).length, 7);
+  assert.equal(Object.hasOwn(DEFAULT_PRICING, "Qwen/Qwen3.8-27B"), false);
+  assert.equal(Object.hasOwn(DEFAULT_PRICING, "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"), false);
   for (const [id, rates] of Object.entries(DEFAULT_PRICING)) {
     assert.ok(rates.input_per_1m_usd > 0, id);
     assert.ok(rates.cached_input_per_1m_usd > 0, id);
@@ -63,7 +65,7 @@ test("boundary values: zero tokens and cachedTokens > promptTokens clamping", ()
 
 test("projectMonthlySpend scales exact nanodollars across 30 days", () => {
   const est = estimateRequestCost({
-    model: "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
+    model: "zai-org/GLM-5.3-Flash-Fast",
     promptTokens: 10_000,
     cachedTokens: 0,
     completionTokens: 1_000,

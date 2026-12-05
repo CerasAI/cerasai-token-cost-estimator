@@ -1,7 +1,7 @@
 export const NANODOLLARS_PER_USD = 1_000_000_000n;
 export const DEFAULT_MODELS_URL = "https://api.cerasai.cloud/v1/models";
 
-// Published standard-mode rates synced with GET https://api.cerasai.cloud/v1/models
+// Published rates synced with GET https://api.cerasai.cloud/v1/models
 export const DEFAULT_PRICING = Object.freeze({
   "zai-org/GLM-5.3-Flash": {
     input_per_1m_usd: 0.15,
@@ -18,15 +18,20 @@ export const DEFAULT_PRICING = Object.freeze({
     cached_input_per_1m_usd: 0.26,
     output_per_1m_usd: 4.4,
   },
-  "Qwen/Qwen3.8-27B": {
-    input_per_1m_usd: 0.5,
-    cached_input_per_1m_usd: 0.1,
-    output_per_1m_usd: 3,
+  "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+    input_per_1m_usd: 0.36,
+    cached_input_per_1m_usd: 0.0072,
+    output_per_1m_usd: 1.44,
   },
-  "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
-    input_per_1m_usd: 0.1,
-    cached_input_per_1m_usd: 0.02,
-    output_per_1m_usd: 0.4,
+  "zai-org/GLM-5.3-Fast": {
+    input_per_1m_usd: 1.68,
+    cached_input_per_1m_usd: 0.312,
+    output_per_1m_usd: 5.28,
+  },
+  "zai-org/GLM-5.3-Flash-Fast": {
+    input_per_1m_usd: 0.18,
+    cached_input_per_1m_usd: 0.036,
+    output_per_1m_usd: 0.6,
   },
   "moonshotai/Kimi-K3.1-Pro": {
     input_per_1m_usd: 6,
