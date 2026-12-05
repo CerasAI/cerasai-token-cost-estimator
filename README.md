@@ -28,7 +28,7 @@ Pass `--live` to fetch real-time pricing directly from `GET https://api.cerasai.
 | `deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast` | DeepSeek | $0.33 | $0.0066 | $1.32 |
 | `zai-org/GLM-5.3-Fast` | Z.ai | $1.54 | $0.286 | $4.84 |
 | `zai-org/GLM-5.3-Flash-Fast` | Z.ai | $0.165 | $0.033 | $0.55 |
-| `moonshotai/Kimi-K3.1-Pro` | Moonshot AI | $6.00 | $0.30 | $30.00 |
+| `moonshotai/Kimi-K3.1-Pro` | Moonshot ai | $6.00 | $0.30 | $30.00 |
 
 _Auto-synced from [`GET https://api.cerasai.cloud/v1/models`](https://api.cerasai.cloud/v1/models)._
 <!-- CERASAI_MODELS_END -->
